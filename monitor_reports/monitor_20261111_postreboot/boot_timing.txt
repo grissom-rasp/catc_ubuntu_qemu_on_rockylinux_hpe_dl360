@@ -1,0 +1,6 @@
+ActiveEnterTimestamp=Wed 2026-11-11 17:19:05 HKT
+
+ActiveEnterTimestamp=Wed 2026-11-11 17:19:12 HKT
+Wed Nov 11 17:19:14 2026 /usr/libexec/qemu-kvm -name guest=catc-va,debug-threads=on -S -object {"qom-type":"secret","id":"masterKey0","format":"raw","
+Wed Nov 11 17:19:11 2026 /usr/libexec/qemu-kvm -name guest=ubuntu24,debug-threads=on -S -object {"qom-type":"secret","id":"masterKey0","format":"raw",
+2026-11-11T17:32:51+08:00

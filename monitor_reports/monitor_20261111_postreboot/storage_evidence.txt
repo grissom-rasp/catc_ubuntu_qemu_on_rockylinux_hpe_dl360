@@ -1,0 +1,16 @@
+2026-11-11T17:29:05+08:00
+Capacity:       107374182400
+Allocation:     6801625088
+Physical:       8044675072
+
+Capacity:       590558003200
+Allocation:     36810592256
+Physical:       42498916352
+
+Capacity:       2523293286400
+Allocation:     1014640640
+Physical:       1397751808
+
+Filesystem           Size  Used Avail Use% Mounted on
+/dev/loop0           200G   53G  147G  27% /var/lib/libvirt/images/catc
+/dev/mapper/rl-home  1.7T  130G  1.6T   8% /home

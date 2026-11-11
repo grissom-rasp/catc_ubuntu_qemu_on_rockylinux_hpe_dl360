@@ -7,7 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A workspace (not a git repo) of notes, scripts, and logs for remotely administering a bare-metal **HPE ProLiant DL360 Gen10+**, hostname of record `rocky-dl360`:
 
 - Session normally runs on an **Ubuntu** laptop (`hp840g8.local`, **192.168.0.100** — verified 2026-10-30; the older `.151` was stale); every real target is reached **remotely over SSH** from here.
-- Target host: `catc@192.168.0.186`, **Rocky Linux 10.2** (kernel 6.12), ssh alias `rocky-dl360` (passwordless, ed25519).
+- Target host: `catc@192.168.0.186`, **Rocky Linux 10.2** (kernel 6.12), verified 2026-11-11. The older `.188` address is historical.
+- SSH alias `rocky-dl360` was configured on the Ubuntu laptop; check its destination on the current workstation before using it.
 - `rocky-dl360`'s **sudo password equals its SSH password**, but sudo over SSH gets it via **stdin**, not env: see the pattern below.
 
 ## Credentials handling
@@ -21,13 +22,13 @@ Bash expands inside the quoting you choose — two traps:
 
 ```bash
 # WRONG: $SSHPASS expands on the REMOTE side (unset there) → empty sudo password
-ssh rocky-dl360 'echo "$SSHPASS" | sudo -S true'
+ssh catc@192.168.0.186 'echo "$SSHPASS" | sudo -S true'
 
 # CORRECT: pipe stdin locally; sudo -S consumes the first line, the rest goes to `bash -s`
-( echo "$SSHPASS"; cat batch.sh ) | ssh -T -o BatchMode=yes rocky-dl360 'sudo -S -p "" bash -s'
+( echo "$SSHPASS"; cat batch.sh ) | ssh -T -o BatchMode=yes catc@192.168.0.186 'sudo -S -p "" bash -s'
 ```
 
-- Prefer `ssh -T -o BatchMode=yes rocky-dl360 '<script>'`; batch remote work into one script per call.
+- Prefer `ssh -T -o BatchMode=yes catc@192.168.0.186 '<script>'`; batch remote work into one script per call.
 - Long remote ops (dnf, image downloads): `run_in_background: true`, then read the task output file.
 
 ## Common commands
@@ -64,14 +65,14 @@ The live XML is the source of truth: `virsh -c qemu:///system dumpxml ubuntu24 |
 - Installed: qemu-kvm 10.1, libvirt 11.10 (**modular daemons** — manage `virtqemud`/`virtnetworkd`/`virtstoraged`, not monolithic `libvirtd`), virt-install 5.1, libguestfs-tools, cockpit 356 + cockpit-machines.
 - Services: `virtqemud/virtnetworkd/virtstoraged` + `cockpit.socket` enabled; firewalld has the `cockpit` service.
 - Desktop: the DL360 **does** have a monitor attached and runs GNOME on Wayland (GDM on tty2) — graphics via the integrated Matrox MGA G200eH3 (iLO/BMC video). Do not assume it is headless.
-- `virt-manager` is **not installable on Rocky 10** (removed upstream in RHEL 10; absent from AppStream *and* EPEL 10 — dnf has no match). GUI = **Cockpit at https://192.168.0.186:9090** (Virtual Machines page), or `virt-manager` on a laptop against `qemu+ssh://rocky-dl360/system` as a remote fallback.
+- `virt-manager` is **not installable on Rocky 10** (removed upstream in RHEL 10; absent from AppStream *and* EPEL 10 — dnf has no match). GUI = **Cockpit at https://192.168.0.186:9090** (Virtual Machines page), or `virt-manager` on a workstation with a configured SSH alias against `qemu+ssh://rocky-dl360/system`.
 - The `ubuntu24` guest has **no Cockpit of its own** (fresh 2026-11-02 cloud-init installs only qemu-guest-agent + sshd).
 - VM images live in `/var/lib/libvirt/images/` on the DL360.
 - VT-x is enabled; VT-d/IOMMU is **not** (fine unless doing PCI passthrough).
 - **Current guest (rebuilt 2026-11-02): `ubuntu24`** — Ubuntu 24.04 LTS headless cloud image, 40 vCPU
   (2×10×2), 48 GiB, 200 GiB thin qcow2, admin `catc_ubuntu_kvm` (sudo, key **and** password
   SSH, persists reboots), autostart enabled, serial console only; DHCP last seen `192.168.0.172`.
-- **LAN networking is now bridged**: `br0` over `ens1f2`, host keeps `192.168.0.186` via
+- **LAN networking is now bridged**: `br0` over `ens1f2`, host uses `192.168.0.186` via
   cloned MAC; the guest DHCPs from the router on 192.168.0.0/24 and is reachable from every
   LAN host *and* from Rocky. The NAT network `default`/`virbr0` still exists but is unused.
 - `virsh net-dhcp-leases default` is **not** how to find the guest address any more — use

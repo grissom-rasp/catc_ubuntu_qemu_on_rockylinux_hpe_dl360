@@ -1,0 +1,28 @@
+-rwxr-xr-x. 1 root root system_u:object_r:virt_hook_t:s0 3281 Nov 11 17:03 /etc/libvirt/hooks/qemu
+2:# libvirt qemu hook - catc-va head auto-heal
+8:# primary GPT and ESP at the head of vda, so the NEXT boot fails in OVMF.
+10:# This hook runs on 'prepare' (before qemu opens the disk) and, only when the
+11:# head is actually damaged, restores the first 512 MiB (MBR + primary GPT +
+13:# every guest write beyond 512 MiB are left untouched. When the head is intact
+20:DOMAIN="$1"
+21:OP="$2"
+22:SUBOP="${3:-}"
+24:[ "$DOMAIN" = "catc-va" ] || exit 0
+25:[ "$OP" = "prepare" ] || exit 0
+29:MIB=512
+34:[ -f "$LIVE" ] || { log "skip: live disk not found: $LIVE"; exit 0; }
+35:[ -f "$PRIS" ] || { log "skip: pristine image not found: $PRIS"; exit 0; }
+47:attach() {  # $1=dev $2=image $3=extra-opts
+58:detach() { sync; qemu-nbd -d "$1" >/dev/null 2>&1 || true; sleep 0.3; }
+60:# --- attach source (read-only), then live (read-write) on distinct devices ---
+61:NPL="$(pick_nbd)" || { log "error: no free /dev/nbd for source"; exit 0; }
+62:attach "$NPL" "$PRIS" "-r" || { log "error: cannot attach pristine on $NPL"; exit 0; }
+63:NLD="$(pick_nbd)" || { detach "$NPL"; log "error: no free /dev/nbd for live"; exit 0; }
+64:attach "$NLD" "$LIVE" ""   || { detach "$NPL"; log "error: cannot attach live on $NLD"; exit 0; }
+67:if dd if="$NLD" bs=512 skip=1 count=1 2>/dev/null | head -c 8 | grep -q 'EFI PART'; then
+68:  log "head intact (EFI PART present) - no action"
+70:  log "head DAMAGED - restoring first ${MIB} MiB from pristine"
+72:    if dd if="$NLD" bs=512 skip=1 count=1 2>/dev/null | head -c 8 | grep -q 'EFI PART'; then
+82:detach "$NPL"
+83:detach "$NLD"
+88:exit 0

@@ -1,0 +1,4 @@
+2026-11-11T17:03:53+08:00 [prepare] head DAMAGED - restoring first 512 MiB from pristine
+2026-11-11T17:03:54+08:00 [prepare] heal OK: EFI PART present after restore
+2026-11-11T17:19:13+08:00 [prepare] head DAMAGED - restoring first 512 MiB from pristine
+2026-11-11T17:19:14+08:00 [prepare] heal OK: EFI PART present after restore

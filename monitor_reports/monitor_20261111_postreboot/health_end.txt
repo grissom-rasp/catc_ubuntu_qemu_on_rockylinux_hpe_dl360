@@ -1,0 +1,23 @@
+2026-11-11T17:38:00+08:00
+104a2c3c-2103-4da2-b349-54bf8baa203a
+ 17:38:00 up 19 min,  3 users,  load average: 0.04, 0.10, 0.09
+State:          running
+CPU(s):         40
+Max memory:     41943040 KiB
+Autostart:      enable
+Autostart Once: disable
+ Id   Name       State
+--------------------------
+ 1    ubuntu24   running
+ 2    catc-va    running
+
+Filesystem           Size  Used Avail Use% Mounted on
+/dev/loop0           200G   53G  147G  27% /var/lib/libvirt/images/catc
+/dev/mapper/rl-home  1.7T  130G  1.6T   8% /home
+               total        used        free      shared  buff/cache   available
+Mem:            62Gi       7.3Gi        53Gi        42Mi       2.5Gi        55Gi
+Swap:           31Gi          0B        31Gi
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+setup_root_http=302 redirect=https://192.168.0.105:9004/install

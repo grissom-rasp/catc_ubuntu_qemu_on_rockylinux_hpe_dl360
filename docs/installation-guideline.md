@@ -7,6 +7,9 @@
 **Operator workstation:** Ubuntu laptop `192.168.0.100` (the older `192.168.0.151` in
 `CLAUDE.md` was stale; corrected in this work)
 
+> Current host address: `192.168.0.186`, verified 2026-11-11. The topology and
+> command outputs below record the address used during the 2026-10-30 installation.
+
 ---
 
 ## 1. Target topology

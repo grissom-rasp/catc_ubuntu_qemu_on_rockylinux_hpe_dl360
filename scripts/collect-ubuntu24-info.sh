@@ -268,7 +268,7 @@ gcollect "$NET" ethtool.txt "ethtool-k" 'ethtool -k enp1s0 2>/dev/null | head -2
 gcollect "$NET" ethtool.txt "ethtool-S" 'sudo -n ethtool -S enp1s0 2>/dev/null | head -30 || echo "ethtool -S n/a"'
 
 gcollect "$NET" connectivity.txt "ping-gateway" 'ping -c3 -W2 192.168.0.1 2>&1'
-gcollect "$NET" connectivity.txt "ping-host" 'ping -c3 -W2 192.168.0.188 2>&1'
+gcollect "$NET" connectivity.txt "ping-host" 'ping -c3 -W2 192.168.0.186 2>&1'
 gcollect "$NET" connectivity.txt "ping-laptop" 'ping -c3 -W2 192.168.0.100 2>&1'
 gcollect "$NET" connectivity.txt "curl-archive" 'curl -sI -m 10 http://archive.ubuntu.com/ | head -3'
 

@@ -13,7 +13,7 @@ cd "$OUTDIR"
 NCPU=$(nproc)                                    # 40
 MEM_KIB=$(awk '/MemTotal/{print $2}' /proc/meminfo)
 MEM_G=$(( MEM_KIB / 1024 / 1024 ))
-HOST=192.168.0.188
+HOST=192.168.0.186
 
 dump_baseline() {
   {

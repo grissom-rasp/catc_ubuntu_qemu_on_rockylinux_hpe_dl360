@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------------------
+# Cisco Catalyst Center (CatC) 3.2.3 VA - libvirt/KVM domain parameters
+#
+# Rendered into catc-va.xml by render-domain.py (python3 + pyyaml) and defined
+# on qemu:///system, so the VM shows up in Cockpit > Virtual Machines.
+#
+# Host : rocky-dl360 / Rocky Linux 10.2 / libvirt 11.10 (modular daemons)
+# Guest: UEFI (OVMF) + systemd-boot, root XFS LABEL=install1
+# ---------------------------------------------------------------------------
+
+domain:
+  name: catc-va
+  # Pinned so `virsh define` updates the existing domain instead of colliding.
+  uuid: faefac96-177e-4228-9649-57d065afaf76
+  description: "Cisco Catalyst Center 3.2.3 VA (3.740.75380) - KVM/UEFI, 40 vCPU / 16 GiB"
+  machine: pc-q35-rhel10.2.0
+  emulator: /usr/libexec/qemu-kvm
+
+firmware:
+  # Guest is UEFI/systemd-boot, so OVMF is mandatory (SeaBIOS will not boot it).
+  secure_boot: false
+  loader: /usr/share/edk2/ovmf/OVMF_CODE.fd
+  nvram_template: /usr/share/edk2/ovmf/OVMF_VARS.fd
+  nvram: /var/lib/libvirt/qemu/nvram/catc-va_VARS.fd
+
+cpu:
+  vcpus: 40
+  model: host-passthrough
+  topology:
+    sockets: 2
+    dies: 1
+    clusters: 1
+    cores: 20
+    threads: 1
+
+memory:
+  # 16 GiB as instructed for the lab. Cisco's documented minimum is 256 GiB;
+  # this is a deliberate, accepted deviation (see deployment-requirements).
+  kib: 16777216
+
+storage:
+  # The 200 GiB XFS loop store mounted here caps real disk consumption on the
+  # host. The qcow2 virtual sizes (100 GiB + 550 GiB + 2.29 TiB) are unchanged
+  # because XFS cannot be shrunk and the guest filesystems are XFS.
+  store_mount: /var/lib/libvirt/images/catc
+  bus: virtio
+  disks:
+    - dev: vda
+      file: /var/lib/libvirt/images/catc/disks/assembly_release_dnac_catc323_converged_07-3.740.75380-kvm-OEM-disk1.qcow2
+      boot: true
+      note: "ESP (vfat) + / (xfs LABEL=install1) - boot disk"
+    - dev: vdb
+      file: /var/lib/libvirt/images/catc/disks/assembly_release_dnac_catc323_converged_07-3.740.75380-kvm-OEM-disk2.qcow2
+      note: "xfs LABEL=tmp / LABEL=var / LABEL=data"
+    - dev: vdc
+      file: /var/lib/libvirt/images/catc/disks/assembly_release_dnac_catc323_converged_07-3.740.75380-kvm-OEM-disk3.qcow2
+      note: "xfs LABEL=ndp"
+
+network:
+  type: bridge
+  bridge: br0
+  model: virtio
+  mac: 52:54:00:ca:7c:01
+
+console:
+  serial: true
+  video: vga
+  graphics:
+    type: vnc
+    listen: 127.0.0.1
+    autoport: true
+
+misc:
+  watchdog: itco
+  memballoon: virtio
+  rng: /dev/urandom
+  guest_agent: true

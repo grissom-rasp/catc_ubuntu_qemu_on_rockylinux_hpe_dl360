@@ -1,0 +1,85 @@
+2026-11-11T17:20:10+08:00
+104a2c3c-2103-4da2-b349-54bf8baa203a
+ 17:20:10 up 1 min,  2 users,  load average: 0.63, 0.24, 0.09
+ Id   Name       State
+--------------------------
+ 1    ubuntu24   running
+ 2    catc-va    running
+
+Id:             2
+Name:           catc-va
+UUID:           faefac96-177e-4228-9649-57d065afaf76
+OS Type:        hvm
+State:          running
+CPU(s):         40
+CPU time:       29.4s
+Max memory:     41943040 KiB
+Used memory:    41943040 KiB
+Persistent:     yes
+Autostart:      enable
+Autostart Once: disable
+Managed save:   no
+Security model: selinux
+Security DOI:   0
+Security label: system_u:system_r:svirt_t:s0:c213,c931 (enforcing)
+
+Id:             1
+Name:           ubuntu24
+UUID:           e70352e7-9d14-4eb7-94ae-5257be4fc447
+OS Type:        hvm
+State:          running
+CPU(s):         40
+CPU time:       23.6s
+Max memory:     50331648 KiB
+Used memory:    50331648 KiB
+Persistent:     yes
+Autostart:      enable
+Autostart Once: disable
+Managed save:   no
+Security model: selinux
+Security DOI:   0
+Security label: system_u:system_r:svirt_t:s0:c133,c283 (enforcing)
+
+/dev/loop0 /var/lib/libvirt/images/catc xfs
+CPU(s):                                  48
+Model name:                              Intel(R) Xeon(R) Silver 4310 CPU @ 2.10GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      12
+Socket(s):                               2
+NUMA node(s):                            4
+               total        used        free      shared  buff/cache   available
+Mem:            62Gi       5.9Gi        55Gi        42Mi       2.0Gi        56Gi
+Swap:           31Gi          0B        31Gi
+Filesystem           Size  Used Avail Use% Mounted on
+/dev/loop0           200G   60G  141G  30% /var/lib/libvirt/images/catc
+/dev/mapper/rl-home  1.7T  130G  1.6T   8% /home
+/dev/mapper/rl-root   70G  8.5G   62G  13% /
+NAME         SIZE TYPE FSTYPE      MOUNTPOINTS
+loop0        200G loop xfs         /var/lib/libvirt/images/catc
+sda          1.7T disk             
+├─sda1       600M part vfat        /boot/efi
+├─sda2         2G part xfs         /boot
+└─sda3       1.7T part LVM2_member 
+  ├─rl-root   70G lvm  xfs         /
+  ├─rl-swap 31.4G lvm  swap        [SWAP]
+  └─rl-home  1.6T lvm  xfs         /home
+sr0         1024M rom              
+nbd0           0B disk             
+nbd1           0B disk             
+nbd2           0B disk             
+nbd3           0B disk             
+nbd4           0B disk             
+nbd5           0B disk             
+nbd6           0B disk             
+nbd7           0B disk             
+nbd8           0B disk             
+nbd9           0B disk             
+nbd10          0B disk             
+nbd11          0B disk             
+nbd12          0B disk             
+nbd13          0B disk             
+nbd14          0B disk             
+nbd15          0B disk             
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.

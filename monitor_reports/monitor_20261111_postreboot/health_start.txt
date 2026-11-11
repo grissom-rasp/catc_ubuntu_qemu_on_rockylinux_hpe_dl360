@@ -1,0 +1,8 @@
+2026-11-11T17:21:45+08:00
+setup_root_http=302 redirect=https://192.168.0.105:9004/install
+<title>Cisco Catalyst Center Virtual Appliance</title>
+port 2222: open
+ Name       MAC address          Protocol     Address
+-------------------------------------------------------------------------------
+ vnet1      52:54:00:ca:7c:01    ipv4         192.168.0.105/0
+

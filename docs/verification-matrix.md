@@ -4,6 +4,9 @@ Run 2026-10-30. Guest IP at verification time: **192.168.0.174** (DHCP from 192.
 Every row is a command with an observable result; the result column is what was actually
 observed.
 
+The host address was `192.168.0.188` during this run. Its current address,
+verified 2026-11-11, is `192.168.0.186`.
+
 ## Host (`rocky-dl360`, 192.168.0.188)
 
 | # | Check | Result |

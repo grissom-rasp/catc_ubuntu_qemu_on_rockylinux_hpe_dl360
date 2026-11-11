@@ -1,0 +1,51 @@
+NAME  MODEL            SIZE ROTA TRAN
+loop0                  200G    0 
+sda   MR416i-a Gen10+  1.7T    0 
+sr0   HPE DVDRW GUD1N 1024M    0 sata
+nbd0                     0B    0 
+nbd1                     0B    0 
+nbd2                     0B    0 
+nbd3                     0B    0 
+nbd4                     0B    0 
+nbd5                     0B    0 
+nbd6                     0B    0 
+nbd7                     0B    0 
+nbd8                     0B    0 
+nbd9                     0B    0 
+nbd10                    0B    0 
+nbd11                    0B    0 
+nbd12                    0B    0 
+nbd13                    0B    0 
+nbd14                    0B    0 
+nbd15                    0B    0 
+Filesystem           Size  Used Avail Use% Mounted on
+/dev/loop0           200G   59G  142G  30% /var/lib/libvirt/images/catc
+/dev/mapper/rl-home  1.7T  130G  1.6T   8% /home
+actual 41943040
+swap_in 0
+swap_out 0
+major_fault 7030
+minor_fault 1506080
+unused 38889604
+available 41054616
+usable 39619344
+last_update 1794389053
+disk_caches 1020588
+hugetlb_pgalloc 0
+hugetlb_pgfail 0
+rss 3594528
+
+actual 50331648
+swap_in 0
+swap_out 0
+major_fault 0
+minor_fault 0
+unused 49147112
+available 49406292
+usable 48858620
+last_update 1794388757
+disk_caches 59364
+hugetlb_pgalloc 0
+hugetlb_pgfail 0
+rss 2135420
+
