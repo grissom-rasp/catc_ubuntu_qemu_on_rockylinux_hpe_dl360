@@ -13,6 +13,27 @@ running **Rocky Linux 10.2**, with the guest bridged directly onto the
 | Guest admin | `catc_ubuntu_kvm` — sudo, key **and** password SSH, persists reboots |
 | Networking | Linux bridge `br0` on `ens1f2`; libvirt NAT `default` left intact |
 | Web UI | Cockpit on the host at **https://192.168.0.186:9090** (Virtual Machines page; the guest has no Cockpit of its own) |
+| Catalyst Center | Domain `catc-va`, address `192.168.0.105` (verified 2026-11-23). Installer **https://192.168.0.105:9004/install**. Port 443 did not answer that day. |
+
+Off the TP-Link LAN, reach both web UIs from this Mac with
+[`scripts/mac-tunnel-cockpit-catc.sh`](scripts/mac-tunnel-cockpit-catc.sh). It
+SSHes to `np104-tplink-ts` (Tailscale `100.84.30.41`) and forwards:
+
+| Local URL | Target |
+|---|---|
+| https://127.0.0.1:19090/ | Cockpit on `192.168.0.186:9090` |
+| https://127.0.0.1:19004/install | CatC installer on `192.168.0.105:9004` |
+| https://127.0.0.1:1443/ | CatC UI on `192.168.0.105:443` |
+
+```bash
+./scripts/mac-tunnel-cockpit-catc.sh start    # stop | status
+CATC_IP=192.168.0.105 ./scripts/mac-tunnel-cockpit-catc.sh start
+```
+
+The script has no password. Cockpit login is user `catc`; the password stays in
+`.ssh-env`. Screenshots from 2026-11-23 are in
+`monitor_reports/ui-20261123/`: `catc-va` was Running, and the installer was the
+Day-0 welcome page.
 
 ## Documentation
 
@@ -32,7 +53,7 @@ running **Rocky Linux 10.2**, with the guest bridged directly onto the
 cloud-init/    meta-data + user-data.template (rendered file and seed ISO are git-ignored)
 scripts/       build-seed.sh, br0-switch.sh, br0-rollback.sh, monitor.sh,
                install_ubuntu_24_kvm.sh, monitor_kvm_vm.sh, collect-ubuntu24-info.sh,
-               sync-to-sas.sh, run-on-git-sync.sh
+               sync-to-sas.sh, run-on-git-sync.sh, mac-tunnel-cockpit-catc.sh
 archive/       XML/inventory of the removed ubuntu26 domain
 docs/          guideline, verification, monitoring, legacy notes
 vm-ubuntu24/   guest info inventory (git-ignored)

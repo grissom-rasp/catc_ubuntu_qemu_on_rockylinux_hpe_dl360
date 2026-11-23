@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this directory is
 
-A workspace (not a git repo) of notes, scripts, and logs for remotely administering a bare-metal **HPE ProLiant DL360 Gen10+**, hostname of record `rocky-dl360`:
+This directory is its own git repo of notes, scripts, and logs for remotely administering a bare-metal **HPE ProLiant DL360 Gen10+**, hostname of record `rocky-dl360`. The parent `elv_wkcda_opennms_ansible` tree records this directory as a gitlink. Remote is `github.com/grissom-rasp/catc_ubuntu_qemu_on_rockylinux_hpe_dl360`.
 
-- Session normally runs on an **Ubuntu** laptop (`hp840g8.local`, **192.168.0.100** — verified 2026-10-30; the older `.151` was stale); every real target is reached **remotely over SSH** from here.
-- Target host: `catc@192.168.0.186`, **Rocky Linux 10.2** (kernel 6.12), verified 2026-11-11. The older `.188` address is historical.
-- SSH alias `rocky-dl360` was configured on the Ubuntu laptop; check its destination on the current workstation before using it.
+- Session normally runs on an **Ubuntu** laptop (`hp840g8.local`, **192.168.0.100** — verified 2026-10-30; the older `.151` was stale); every real target is reached **remotely over SSH** from here. From the Mac, the same LAN host is SSH alias `np104-tplink`. Off the LAN use `np104-tplink-ts` (`100.84.30.41`, user `grissom`, key `~/.ssh/id_ed25519`). Leave the LAN alias pointed at `192.168.0.100`.
+- Target host: `catc@192.168.0.186`, **Rocky Linux 10.2** (kernel 6.12), verified 2026-11-11. The older `.188` address is historical. On 2026-11-23 key login from this Mac worked with `ProxyJump np104-tplink-ts`.
+- SSH alias `rocky-dl360` was configured on the Ubuntu laptop; check its destination on the current workstation before using it. There is no `rocky-dl360` block in the Mac `~/.ssh/config`.
 - `rocky-dl360`'s **sudo password equals its SSH password**, but sudo over SSH gets it via **stdin**, not env: see the pattern below.
 
 ## Credentials handling
@@ -47,6 +47,9 @@ set -a && . ./.ssh-env && set +a
 ./scripts/collect-ubuntu24-info.sh
 
 # NUMA benchmark suite (run INSIDE guest as root): ./numa-bench.sh <label> <outdir>
+
+# Mac-side tunnel to Cockpit and the CatC installer (no password in the script)
+./scripts/mac-tunnel-cockpit-catc.sh start    # stop | status
 ```
 
 Unattended root jobs on the DL360 (nohup/setsid don't survive SSH disconnect there) must be
@@ -85,6 +88,18 @@ The live XML is the source of truth: `virsh -c qemu:///system dumpxml ubuntu24 |
 
 - `catc` is in the `libvirt` group, so plain `virsh ...` works over fresh SSH sessions.
 
+## Catalyst Center guest and Mac tunnel (verified 2026-11-23)
+
+- Domain `catc-va` was **running** (autostart enabled), MAC `52:54:00:ca:7c:01` on `br0`, address `192.168.0.105`. The QEMU guest agent was not connected, so `domifaddr --source agent` fails; use the bridge neighbour table. `ubuntu24` was also running.
+- Installer **https://192.168.0.105:9004/install** returned the Day-0 page "Cisco Catalyst Center Virtual Appliance". Guest port **443 did not accept a connection**.
+- From this Mac, off the TP-Link LAN, `scripts/mac-tunnel-cockpit-catc.sh` SSHes to `np104-tplink-ts` and binds only `127.0.0.1`:
+  - `19090` → `192.168.0.186:9090` (Cockpit)
+  - `19004` → `$CATC_IP:9004` (installer; default `192.168.0.105`)
+  - `1443` → `$CATC_IP:443` (CatC UI)
+- `CATC_IP` overrides the guest address. `start` / `stop` / `status` use `/tmp/mac-tunnel-cockpit-catc.pid`. If the LAN forwards from np104 do not stay up, the script retries with `ProxyJump` onto `catc@192.168.0.186` (`9090` via `127.0.0.1` on the DL360).
+- Cockpit login user is `catc`. The password stays in `.ssh-env`. Do not put it in the script. On 2026-11-23 the session badge was "Limited access" and the Virtual Machines page still showed both guests Running.
+- Screenshots: `monitor_reports/ui-20261123/cockpit-vms.png` and `catc-install.png`.
+
 ## Local backup to 600G SAS disk
 
 - 600G SAS disk: `/dev/sda` (HPE EG000600JXLV), mounted at `/mnt/sas-share`
@@ -103,7 +118,8 @@ The live XML is the source of truth: `virsh -c qemu:///system dumpxml ubuntu24 |
   `user-data` and `seed-ubuntu24.iso` are git-ignored (they contain the password).
 - `scripts/` — `build-seed.sh`, `br0-switch.sh`, `br0-rollback.sh`, `monitor.sh`,
   `monitor_kvm_vm.sh`, `collect-ubuntu24-info.sh`, `install_ubuntu_24_kvm.sh`,
-  `numa-bench.sh`, `sync-to-sas.sh`, `run-on-git-sync.sh`.
+  `numa-bench.sh`, `sync-to-sas.sh`, `run-on-git-sync.sh`,
+  `mac-tunnel-cockpit-catc.sh` (run on the Mac, not on the DL360).
 - `docs/` — installation guideline, verification matrix, monitoring analysis, legacy notes,
   NUMA A/B report and optimization guideline.
 - `archive/` — XML/inventory of the removed `ubuntu26` domain and the A/B NUMA backups.
