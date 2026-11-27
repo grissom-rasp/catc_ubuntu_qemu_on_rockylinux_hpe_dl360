@@ -1,0 +1,272 @@
+================================================================================
+WKCDA / rockylinux_remote — AI AGENT SESSION LOG (full export)
+================================================================================
+Exported     : 2026-11-27 22:22 HKT (Asia/Shanghai)
+Trigger      : /exportlog
+Agent        : TraeCode (DeepSeek-V4.1-Flash), sibling runtime of the Claude Code
+               sessions already logged in this folder (e.g.
+               2026-10-30-081306-1-…OptionB.txt).
+Working dir  : /Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible
+Sub-repo     : solarwind_nms/catc_VA_deployment/rockylinux_remote
+               (its own git repo: catc_ubuntu_qemu_on_rockylinux_hpe_dl360)
+Hosts in play: rocky-dl360  = catc@192.168.0.186  (Rocky Linux 10.2, DL360 Gen10+)
+               np104-tplink = grissom@192.168.0.100 (LAN) / 100.84.30.41 (tailnet)
+Short call   : /exportlog   (project slash command .claude/commands/exportlog.md)
+================================================================================
+
+CONTENTS
+  A. Cron-scheduled daily hibernate of rocky-dl360  (Task A — completed)
+  B. Export the hibernate work to a changelog     (Task B — completed)
+  C. Fix ssh np104-tplink over Tailscale          (Task C — completed)
+  D. Hibernate rocky-dl360 now                    (Task D — completed)
+  E. Export this session to a dated .txt log      (Task E — completed)
+  F. This /exportlog re-run                       (Task F — this file)
+  G. Files created / edited this session
+  H. Reusable short call
+
+
+================================================================================
+A. CRON-SCHEDULED DAILY HIBERNATE OF rocky-dl360        (Task A — completed)
+================================================================================
+
+USER (verbatim):
+  "use cron to schedule this rocky_dl360 host to "systemctl hibernate" at 06:30pm
+   HKT daily but keep it can resume to normal working state by sending the magic WoL
+   packet. Dry-run and test first, confirm all configuration and scripts are OK and
+   then deploy to rocky_dl360 host at last"
+
+USER (decision replies, via AskUserQuestion):
+  - Morning wake  : "Keep 08:30 auto-wake (Recommended)"
+  - Live test now : "Yes, test now (Recommended)"
+
+THINKING / RATIONALE:
+  - Must not break the existing 08:30 HKT RTC safety-net wake, so the hibernate script
+    re-arms both Wake-on-LAN and the RTC alarm on the way down.
+  - Refuse to hibernate if free swap is smaller than used memory (image would not fit).
+  - Schedule the actual hibernate a few seconds out via systemd-run so the SSH session
+    that issued it is not the thing being suspended.
+
+DEPLOYED ON rocky-dl360:
+  /usr/local/sbin/hibernate-1830.sh                  (root, 0755)
+      - re-arm WoL via /usr/local/sbin/enable-wol-ens1f2.sh
+      - re-arm the 08:30 HKT RTC alarm via /usr/local/sbin/arm-0830-wake.sh
+      - refuse sleep if free swap < used memory
+      - systemd-run --on-active=5s --unit=dl360-hibernate-cron \
+            /usr/bin/systemctl hibernate --ignore-inhibitors
+      - supports --dry-run
+  /etc/cron.d/dl360-hibernate-1830                   (root, 0644)
+      SHELL=/bin/bash
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      CRON_TZ=Asia/Hong_Kong
+      30 18 * * * root /usr/local/sbin/hibernate-1830.sh >> /var/log/hibernate-1830.log 2>&1
+  /var/log/hibernate-1830.log                        (daily one-line records)
+
+EVIDENCE / VERIFICATION:
+  - Manual --dry-run passed: WoL = "g"; RTC re-armed to the next 08:30 HKT
+    (2026-11-28 08:30); swap 12.5 GiB used / 31 GiB free.
+  - A temporary per-minute cron entry proved cron fires (logged 22:01:01).
+  - Live end-to-end test: host hibernated ~22:04; a magic WoL packet from the jump
+    host resumed it ~22:08 (journal "PM: hibernation: hibernation exit"); boot time
+    unchanged (resumed, not rebooted); guests ise-va / catc-va still running.
+
+RESULT: cron + script deployed and proven; host left awake after the test.
+
+
+================================================================================
+B. EXPORT THE HIBERNATE WORK TO A CHANGELOG           (Task B — completed)
+================================================================================
+
+USER (verbatim):
+  "export this conversation above into changelog in .txt"
+
+DELIVERABLE:
+  solarwind_nms/catc_VA_deployment/rockylinux_remote/CHANGELOG.txt
+    Entry: "2026-11-27 — Cron-scheduled daily hibernate (18:30 HKT) with Wake-on-LAN
+    resume"
+    Sections: task; confirmed decisions (keep 08:30 RTC wake; live test); pre-change
+    host state; deployed artifacts; reused host scripts; verification results
+    (dry-run, cron-firing test, live hibernate+WoL wake 22:04→22:08); operating
+    notes; files not changed.
+
+
+================================================================================
+C. FIX ssh np104-tplink OVER TAILSCALE                 (Task C — completed)
+================================================================================
+
+USER (verbatim):
+  "Fail to remote ssh login np104-tplink over tailscale. Explain and fix"
+
+THINKING / RATIONALE:
+  - np104-tplink and np104-tplink-ts are the SAME box; only the address differs.
+      np104-tplink    -> HostName 192.168.0.100  (TP-Link LAN)  LAN-only
+      np104-tplink-ts -> HostName 100.84.30.41   (tailnet)      reachable anywhere
+    Off the 192.168.0.0/24 LAN, 192.168.0.100 is unroutable -> bare connect times out.
+  - A previous edit tried a LAN-first ProxyCommand:
+      ProxyCommand sh -c "nc -z -w 2 192.168.0.100 22 >/dev/null 2>&1
+                          && exec nc 192.168.0.100 22 || exec nc 100.84.30.41 22"
+    Hypothesis: macOS /usr/bin/nc does not honour -w for the TCP connect in -z scan
+    mode, so the probe hangs and the fallback never runs before ConnectTimeout.
+
+CLI (diagnostics):
+  $ tailscale status | grep -i "np104\|100.84.30.41"
+    100.84.30.41  np104-tplink  grissom.zeng@  linux  active;
+                 direct 183.178.84.34:41641, tx 436612 rx 480060
+
+  $ perl -e 'alarm 6; exec @ARGV' nc -z -w 2 -v 192.168.0.100 22 ; echo "probe_exit=$?"
+    probe_exit=142        # 128+14 = SIGALRM-killed -> probe HUNG; -w 2 ignored
+
+  $ perl -e 'alarm 6; exec @ARGV' nc -z -w 2 -v 100.84.30.41 22 ; echo "probe_exit=$?"
+    Connection to 100.84.30.41 port 22 [tcp/ssh] succeeded!
+    probe_exit=0          # tailnet path healthy, answers instantly
+
+DIAGNOSIS: root cause is the probe, not the network. `nc -z -w 2` never times out on
+  macOS, so the ProxyCommand stalled for the whole ConnectTimeout and failed with
+  "Connection timed out during banner exchange" / "Connection to UNKNOWN port 65535
+  timed out" (exit 255, ~12 s). np104-tplink-ts worked all along.
+
+FIX (applied after Task D):
+  NEW  ~/.ssh/lan-then-tailnet-proxy.sh   (chmod 0755)
+    #!/bin/sh
+    # ProxyCommand helper: use the LAN address if it answers quickly, otherwise fall
+    # back to the Tailscale address. Needed on macOS because /usr/bin/nc does NOT cap
+    # the TCP connect in `-z` scan mode, so `nc -z -w N` can hang. perl's alarm bounds
+    # the probe. Usage: lan-then-tailnet-proxy.sh <lan_host> <port> <tailnet_host>
+    set -eu
+    lan_host="$1"; port="$2"; ts_host="$3"
+    probe() {
+      /usr/bin/perl -MIO::Socket::INET -e \
+        'alarm 3; exit(IO::Socket::INET->new(PeerAddr=>$ARGV[0],PeerPort=>$ARGV[1],Timeout=>2) ? 0 : 1)' \
+        "$1" "$2" 2>/dev/null
+    }
+    if probe "$lan_host" "$port"; then
+      exec /usr/bin/nc "$lan_host" "$port"
+    fi
+    exec /usr/bin/nc "$ts_host" "$port"
+
+  EDIT ~/.ssh/config  (Host np104-tplink np14-tplink):
+    ConnectTimeout 8
+    ProxyCommand /Users/grissom/.ssh/lan-then-tailnet-proxy.sh 192.168.0.100 22 100.84.30.41
+    # (HostName kept at 192.168.0.100 -> known_hosts check stays correct; both
+    #  addresses serve the same sshd key.)
+
+CLI (verification):
+  $ time ssh -o BatchMode=yes -o StrictHostKeyChecking=yes np104-tplink \
+        'echo OK np104; hostname; whoami'
+    OK np104 / np104-tplink / grissom      exit=0   2.924s total
+
+  $ ssh -o BatchMode=yes np104-tplink-ts 'echo OK ts; hostname'
+    OK ts / np104-tplink                   exit=0   (regression OK)
+
+RESULT: ssh np104-tplink now works OFF the LAN via Tailscale fallback (~2.9 s);
+  np104-tplink-ts still works. One alias works on- and off-LAN.
+
+
+================================================================================
+D. HIBERNATE rocky-dl360 NOW                          (Task D — completed)
+================================================================================
+
+USER (verbatim):
+  "make rocky_360 in hibernate now"
+
+THINKING / RATIONALE:
+  - Reuse the Task A mechanism (scripts/mac-hibernate-dl360.sh enable) rather than a
+    hand-rolled command; it does the swap safety check and schedules hibernate 5 s out.
+  - Reaches the DL360 via the jump host np104-tplink-ts; sudo password from .ssh-env
+    (never printed).
+
+CLI:
+  $ cd .../rockylinux_remote && ls -l scripts/mac-hibernate-dl360.sh .ssh-env \
+      && ./scripts/mac-hibernate-dl360.sh enable
+    mem_used_mib=12332 swap_free_mib=32103
+    Running timer as unit: dl360-hibernate.timer
+    Will run service as unit: dl360-hibernate.service
+    hibernate scheduled in 5s
+    192.168.0.186 leaves the LAN in about 5 seconds.
+    It stays hibernated until a magic packet to 8c:84:74:0d:de:2a, or the 08:30 HKT alarm.
+
+  $ sleep 45 && ./scripts/mac-hibernate-dl360.sh status
+    awake catc@192.168.0.186        # still up while the 12 GiB image writes
+
+  $ (poll loop, 15 s interval)
+    t=+15s : awake
+    t=+30s : HIBERNATED (off LAN)
+
+RESULT: rocky-dl360 went off the LAN ~45 s in and is now hibernated. Resume via
+  `./scripts/mac-hibernate-dl360.sh stop` (WoL magic packet) or its 08:30 HKT alarm.
+
+
+================================================================================
+E. EXPORT THIS SESSION TO A DATED .txt LOG            (Task E — completed)
+================================================================================
+
+USER (verbatim):
+  "export thea above AI agent conversation into a log file including full conversation
+   context, CLI, thinking context. How to call this prompt command in short term?"
+
+THINKING / RATIONALE:
+  - The folder already has a convention for session exports:
+      2026-10-30-025451-1-remote-ssh-dl360-2-help-me-remove-ubuntu-26.txt
+      2026-10-30-081306-1-catc_Ubuntu_RockyLinux_NUMA_optimization_OptionB.txt
+    i.e. dated, .txt, "<YYYY-MM-DD-HHMMSS>-<n>-<slug>". Matched it.
+  - Answer the "short call" question by registering a project slash command rather
+    than only describing one.
+
+DELIVERABLE:
+  solarwind_nms/catc_VA_deployment/rockylinux_remote/
+    2026-11-27-222009-1-np104-tplink-tailscale-ssh-fix-and-dl360-hibernate.txt
+      (sectioned log: carried-in context, Tasks C/D diagnosis+fix, files, short call)
+
+  .claude/commands/exportlog.md       (registers the /exportlog short call; .claude
+                                       is untracked in this repo by convention)
+
+
+================================================================================
+F. THIS /exportlog RE-RUN                              (Task F — this file)
+================================================================================
+
+USER (verbatim):
+  "/exportlog"
+
+ACTION: re-ran the export, producing this file, which supersedes the Task E log by
+  including Task E and F themselves. Timestamp: 2026-11-27 22:22 HKT.
+
+
+================================================================================
+G. FILES CREATED / EDITED THIS SESSION
+================================================================================
+  ~/.ssh/lan-then-tailnet-proxy.sh                       NEW   (0755)
+  ~/.ssh/config                                          EDIT  (Host np104-tplink np14-tplink)
+  .../rockylinux_remote/CHANGELOG.txt                    NEW   (Task B)
+  .claude/commands/exportlog.md                          NEW   (Task E; untracked)
+  .../rockylinux_remote/2026-11-27-222009-1-…-hibernate.txt   NEW  (Task E)
+  .../rockylinux_remote/2026-11-27-222238-1-…-exportlog.txt   NEW  (this file, Task F)
+
+  On rocky-dl360 (deployed under Task A, unchanged since):
+    /usr/local/sbin/hibernate-1830.sh
+    /etc/cron.d/dl360-hibernate-1830
+    /var/log/hibernate-1830.log
+
+  Notes:
+    - No credentials appear in this log. Passwords live in .ssh-env (chmod 600).
+    - .claude/ is intentionally not committed in this repo.
+
+
+================================================================================
+H. REUSABLE SHORT CALL
+================================================================================
+  SHORT CALL:  /exportlog          (or type:  exportlog)
+
+  Registered at:  <repo>/.claude/commands/exportlog.md
+
+  Long prompt it stands for:
+    "Export the current AI agent conversation into a dated log file in
+     solarwind_nms/catc_VA_deployment/rockylinux_remote/, named
+     YYYY-MM-DD-HHMMSS-1-<slug>.txt (match the existing 2026-10-30-* exports).
+     Include the FULL conversation context: every user message verbatim; each
+     agent turn's thinking/rationale; the CLI commands run and their key outputs;
+     files created/edited; and the outcome/verification for each task. No
+     credentials. Print the file path and a short summary when done."
+
+  Plain fallback (no slash commands): say
+    "exportlog: dump this whole session to a dated .txt in rockylinux_remote".
+================================================================================

@@ -14,8 +14,8 @@ logs/
 # Claude local state
 .claude/
 
-# Exported session transcripts (the conversation export contains the password)
-/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
+# Exported session transcripts (NNNN-NN-NN-*.txt) are committed, so scrub any
+# SSH/sudo password from a raw export BEFORE committing (see /exportlog).
 
 # VM images
 *.qcow2
