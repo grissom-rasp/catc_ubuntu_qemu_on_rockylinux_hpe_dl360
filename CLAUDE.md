@@ -8,7 +8,10 @@ This directory is its own git repo of notes, scripts, and logs for remotely admi
 
 - Session normally runs on an **Ubuntu** laptop (`hp840g8.local`, **192.168.0.100** — verified 2026-10-30; the older `.151` was stale); every real target is reached **remotely over SSH** from here. From the Mac, the same LAN host is SSH alias `np104-tplink`. Off the LAN use `np104-tplink-ts` (`100.84.30.41`, user `grissom`, key `~/.ssh/id_ed25519`). Leave the LAN alias pointed at `192.168.0.100`.
 - Target host: `catc@192.168.0.186`, **Rocky Linux 10.2** (kernel 6.12), verified 2026-11-11. The older `.188` address is historical. On 2026-11-23 key login from this Mac worked with `ProxyJump np104-tplink-ts`.
-- SSH alias `rocky-dl360` was configured on the Ubuntu laptop; check its destination on the current workstation before using it. There is no `rocky-dl360` block in the Mac `~/.ssh/config`.
+- SSH alias `rocky-dl360` is configured on the Ubuntu laptop and, since 2026-11-26, also in
+  this Mac's `~/.ssh/config` (`catc@192.168.0.186`); the project scripts call that alias.
+  Check its destination before using it. Off the `192.168.0.0/24` LAN, use a ProxyJump via
+  `np104-tplink-ts`.
 - `rocky-dl360`'s **sudo password equals its SSH password**, but sudo over SSH gets it via **stdin**, not env: see the pattern below.
 
 ## Credentials handling

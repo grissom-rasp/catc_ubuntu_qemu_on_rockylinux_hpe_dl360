@@ -1,0 +1,93 @@
+================================================================================
+CHANGELOG — rocky-dl360 / catc_VA_deployment / rockylinux_remote
+================================================================================
+
+--------------------------------------------------------------------------------
+2026-11-27 — Cron-scheduled daily hibernate (18:30 HKT) with Wake-on-LAN resume
+--------------------------------------------------------------------------------
+
+TASK
+  Use cron to hibernate rocky-dl360 (catc@192.168.0.186) daily at 18:30 HKT,
+  while keeping the host resumable to a normal working state by sending a magic
+  Wake-on-LAN packet. Workflow: dry-run and test first, confirm all configuration
+  and scripts are OK, then deploy to the host.
+
+DECISIONS (confirmed with the user)
+  - Keep the existing 08:30 HKT RTC auto-wake as a safety net (WoL can still
+    wake the host earlier at any time).
+  - Perform the live end-to-end hibernate + WoL wake test before final deploy.
+
+HOST STATE (verified before any change)
+  - Host: rocky-dl360, Rocky Linux 10.2, kernel 6.12.0-211.69.1.el10_2.x86_64,
+    HPE ProLiant DL360 Gen10+. SSH user catc; reached off-LAN via
+    ProxyJump=np104-tplink-ts (Tailscale 100.84.30.41, LAN iface enp4s0/192.168.0.100).
+  - Hibernate already functional: /sys/power/state = "freeze mem disk";
+    /sys/power/disk includes [shutdown]; /sys/power/resume = 253:1 (dm-1 swap).
+  - Wake-on-LAN armed on ens1f2 (BCM5719, tg3): "Wake-on: g",
+    /sys/class/net/ens1f2/device/power/wakeup = enabled. MAC 8c:84:74:0d:de:2a.
+  - Pre-existing 08:30 HKT RTC auto-wake: rtc-wake-0830.timer /
+    rtc-wake-0830.service / rtc-wake-0830-hold.service (all left untouched).
+  - cron available: cronie 1.7.0, crond active + enabled, /etc/cron.d/ present,
+    no catc/root crontab before this change.
+  - Swap: 32,874,492 kB total (31 GiB). Memory used ~12.5 GiB at deploy time.
+
+ARTIFACTS DEPLOYED (on the host)
+  - /usr/local/sbin/hibernate-1830.sh            (root, mode 0755)
+      Re-arms WoL on ens1f2, re-arms the 08:30 HKT RTC alarm, refuses to sleep
+      when free swap < used memory, then hibernates 5 s later via
+      "systemd-run --on-active=5s --unit=dl360-hibernate-cron
+       /usr/bin/systemctl hibernate --ignore-inhibitors".
+      Supports "--dry-run" (runs every step except the actual hibernate).
+  - /etc/cron.d/dl360-hibernate-1830             (root, mode 0644)
+      SHELL=/bin/bash
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      CRON_TZ=Asia/Hong_Kong
+      30 18 * * * root /usr/local/sbin/hibernate-1830.sh >> /var/log/hibernate-1830.log 2>&1
+  - /var/log/hibernate-1830.log                  (created; daily one-line records)
+
+REUSED (unchanged) HOST SCRIPTS
+  - /usr/local/sbin/enable-wol-ens1f2.sh         (ethtool -s ens1f2 wol g +
+                                                  wakeup=enabled)
+  - /usr/local/sbin/arm-0830-wake.sh             (arms next 08:30 HKT RTC alarm)
+  - units: wol-ens1f2.service, rtc-wake-0830.timer/-service/-hold.service,
+           disable-pwrbtn-wake.service
+
+VERIFICATION PERFORMED
+  1. Manual dry-run (--dry-run via sudo): exit 0. Log line confirms
+     wol armed: g; rtc alarm re-armed: 2026-11-28 08:30:00 HKT;
+     mem_used_mib=12467 swap_free_mib=32103; no sleep performed.
+  2. Cron-firing test: temporary per-minute entry
+     (/etc/cron.d/zz-dl360-crontest) fired at 2026-11-27 22:01:01 —
+     crond ran the script and produced the expected log lines. Temp entry removed.
+  3. Live end-to-end test (user-approved):
+       - Trigger (no dry-run) at 2026-11-27 22:01:49; hibernation began ~22:01:54.
+       - Image write completed; host off the LAN by ~22:04:15.
+       - Magic packet sent from the jump host at 22:04:56
+         (wakeonlan -i 192.168.0.255 8c:84:74:0d:de:2a, plus broadcast).
+       - Host resumed at ~22:08:46 (image restore ~4.5 min).
+       - Journal evidence: "PM: hibernation: hibernation exit",
+         "System returned from sleep operation 'hibernate'",
+         "Finished systemd-hibernate.service - System Hibernate".
+         Boot time unchanged (2026-11-26 12:04:40) -> resumed, not rebooted.
+       - Wake source: WoL (RTC alarm was still set for 2026-11-28 08:30, ~10 h
+         later; ACPI power-button wake is disabled).
+  4. Post-resume state: RTC alarm still 2026-11-28 08:30:00 HKT; WoL g +
+     wakeup=enabled; crond active; cron file intact; guests ise-va and catc-va
+     still running.
+
+OPERATING NOTES
+  - Schedule: hibernates daily at 18:30 HKT; wakes at 08:30 HKT (RTC safety net),
+    or earlier at any time via a magic WoL packet to 8c:84:74:0d:de:2a on the
+    LAN (ens1f2, behind bridge br0).
+  - Wake from off-LAN (e.g. this Mac): run on the jump host np104-tplink-ts
+        wakeonlan -i 192.168.0.255 8c:84:74:0d:de:2a
+  - The script also exposes "--dry-run" for safe re-testing:
+        sudo /usr/local/sbin/hibernate-1830.sh --dry-run
+  - Daily log: /var/log/hibernate-1830.log (grows ~1 record/day).
+
+FILES NOT CHANGED
+  - No changes to the 08:30 RTC auto-wake chain, WoL unit, or power-button unit.
+  - No new files were added to this git repo; the deliverable lives on the host
+    (consistent with the other host-side provisioning scripts).
+
+================================================================================
