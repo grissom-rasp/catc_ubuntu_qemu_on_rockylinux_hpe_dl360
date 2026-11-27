@@ -32,3 +32,6 @@ rockylinux_info/
 # Guest inventory dumps — same sensitivity class as rockylinux_info/ (MAC,
 # account lists, journal excerpts, internal addressing). Local only; never push.
 vm-ubuntu24/ubuntu24_info/
+
+# macOS Finder metadata (was tracked historically; ignored from now on)
+.DS_Store
