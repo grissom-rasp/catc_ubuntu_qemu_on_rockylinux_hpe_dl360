@@ -11,6 +11,7 @@ Requires python3 + PyYAML (python3-pyyaml on Rocky Linux).
 import argparse
 import os
 import sys
+from pathlib import Path
 
 import yaml
 
@@ -165,9 +166,12 @@ def main():
     xml = render(cfg, os.path.basename(args.yaml))
 
     if args.out:
-        with open(args.out, "w") as fh:
-            fh.write(xml)
-        print("wrote %s" % args.out, file=sys.stderr)
+        out_path = os.path.realpath(args.out)
+        out_base = os.path.realpath(here)
+        if not out_path.startswith(out_base + os.sep):
+            ap.error("output path must stay within %s" % out_base)
+        Path(out_path).write_text(xml)
+        print("wrote %s" % out_path, file=sys.stderr)
     else:
         sys.stdout.write(xml)
 
