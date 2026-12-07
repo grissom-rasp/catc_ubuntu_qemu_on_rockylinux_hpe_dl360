@@ -1,0 +1,379 @@
+================================================================================
+WKCDA / rockylinux_remote — AI AGENT SESSION LOG (full export)
+================================================================================
+Exported     : 2026-12-08 01:37 HKT (Asia/Hong_Kong)
+Trigger      : /exportlog
+Agent        : deepseek-v4.1-flash:cloud (Claude Code harness)
+Working dir  : /Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible
+Sub-repo     : solarwind_nms/catc_VA_deployment/rockylinux_remote
+               (its own git repo: catc_ubuntu_qemu_on_rockylinux_hpe_dl360)
+Target in play: one physical Cisco Catalyst 9410R ("C9410 Edge Core Switch"),
+               reached by the USER over a USB-serial console cable. The agent
+               never logged into the switch; all switch commands below are
+               instructions for the user at the console.
+Short call   : /exportlog
+Scope note   : No firmware file was downloaded by the agent (Cisco.com login /
+               service-contract gate — see A). No configuration was applied to
+               the switch by the agent. Deliverable of this session is accurate,
+               verified guidance plus exact filenames and commands.
+================================================================================
+
+CONTENTS
+  A. Locate the 17.9.5 / 17.9.3 images for the C9410R   (Task A — guidance delivered,
+                                                         download pending user)
+  B. Set the management port to 192.168.1.1             (Task B — guidance delivered,
+                                                         pending user execution)
+  C. Downgrade to 17.9.3 and image size                 (Task C — guidance delivered,
+                                                         pending user execution)
+  D. /export, then this /exportlog                      (Task D — this file)
+  E. Files created / edited this session
+  F. Evidence / verification summary
+  G. Constraints honoured / open items for next session
+
+
+================================================================================
+A. LOCATE 17.9.5 / 17.9.3 IMAGES FOR THE C9410R          (Task A — guidance delivered)
+================================================================================
+
+USER (verbatim):
+  "Help me web search and download the firmware 17.9.5 and 17.9.3 file for
+   this Cisco C9410 series Edge Core Switch"
+
+THINKING / RATIONALE:
+  - Cisco IOS XE images are entitlement-gated: they require a Cisco.com login +
+    a valid service contract. There is no anonymous download URL, so the agent
+    cannot fetch the files.
+  - Deliberately refused third-party "free firmware" mirrors: unverified switch
+    images are a supply-chain risk and would have to be replaced anyway. This
+    decision was stated to the user rather than silently skipped.
+  - The C9410R shares the common Catalyst 9000 image with the whole 9400 series;
+    there is no chassis-specific file. The useful answer is therefore: exact
+    filenames, correct download navigation, and verification/install commands.
+
+SEARCHES / COMMANDS RUN:
+  1. WebSearch: "Cisco Catalyst 9410 C9410R IOS XE 17.9.5 download software"
+     -> Cisco 9400 17.9.x release notes; community thread on chassis vs
+        supervisor download entries.
+  2. WebSearch: "Cisco IOS XE 17.9.3 Catalyst 9400 release notes C9410R"
+     -> 17.9.3 resolved caveats (CSCwd07000: C9410 line cards in 'other' status;
+        CSCwb53649), image names, ROMMON/CPLD levels.
+  3. WebSearch: "software.cisco.com download home Catalyst 9400 series switches
+     IOS XE cat9k_iosxe 17.9.5 SPA.bin"
+     -> confirmed two-digit zero-padded filename convention (17.09.05).
+  4. WebFetch of the Cisco 9400 release-notes list page
+     -> BLOCKED by the environment:
+        "Unable to verify if domain www.cisco.com is safe to fetch."
+        (WebSearch result snippets were still usable; no page content fetched.)
+  5. Bash reachability check (read-only GET, no credentials):
+
+       curl -s -o /dev/null -w "software.cisco.com -> HTTP %{http_code} (redirect: %{redirect_url})\n" -m 20 "https://software.cisco.com/download/home"
+       curl -s -o /dev/null -w "cisco.com support page -> HTTP %{http_code}\n" -m 20 "https://www.cisco.com/c/en/us/support/switches/catalyst-9400-series-switches/series.html"
+
+     Key output:
+       software.cisco.com        -> HTTP 403 (redirect: )
+       cisco.com support page    -> HTTP 200
+
+     Interpretation: the support/documentation site is reachable, but the
+     software download site rejects non-browser clients (bot protection /
+     session gate) — confirming a logged-in browser session is required.
+
+KEY FINDINGS DELIVERED TO USER:
+  - Shared image, no chassis-specific build.
+      Release 17.9.5 : cat9k_iosxe.17.09.05.SPA.bin
+                       cat9k_iosxe_npe.17.09.05.SPA.bin   (No Payload Encryption)
+      Release 17.9.3 : cat9k_iosxe.17.09.03.SPA.bin
+                       cat9k_iosxe_npe.17.09.03.SPA.bin
+      Platform: CAT9K_IOSXE. Two-digit padding — 17.09.05, not "17.9.5".
+  - ROMMON: 17.8.1r[FC1] (SUP-1 family) / 17.9.3r (SUP-2 family);
+    CPLD: 20062105 / 21080305.
+  - Download navigation: software.cisco.com/download/home -> search
+    "Catalyst 9400" -> open the **Supervisor Engine** entry (C9400-SUP-1 /
+    C9400-SUP-1XL / C9400X-SUP-2 / C9400X-SUP-2XL), NOT "Software on Chassis"
+    (the chassis entry lags and shows older MD releases).
+  - Authoritative SHA512 is printed on each file's download page; it changes
+    per release, so copy it before downloading.
+  - 17.9.5 is the later maintenance release of the pair and fixes
+    CSCwh39763, CSCwe95691, CSCwi10405 — recommended between the two.
+    17.9.3 carries the CSCwd07000 fix for the C9410 line-card "other" status /
+    standby boot issue; that fix carries forward into 17.9.5.
+  - 17.9.x is a maintenance train; newer builds up to 17.9.10 and 17.12.x /
+    17.15.x exist. Standardise on one documented baseline, not an ad-hoc pair.
+  - Verification + install commands:
+        shasum -a 512 cat9k_iosxe.17.09.05.SPA.bin
+        install add file flash:cat9k_iosxe.17.09.05.SPA.bin activate commit
+        install add file flash:cat9k_iosxe.17.09.05.SPA.bin activate issu commit   (dual-SUP / SVL)
+    CPLD / golden-ROMMON updates are manual, not automatic.
+
+STATUS / OUTCOME:
+  - Search complete; filenames, navigation, and release choice verified against
+    Cisco's own 17.9.x release notes and caveats pages.
+  - Download NOT performed — blocked by entitlement (HTTP 403 to non-browser
+    clients; account-gated files). User must download via an entitled CCO
+    account in a browser. Third-party mirrors declined on purpose.
+  - Offered follow-up: compare local files' SHA512 against the Cisco-published
+    hashes and stage them with recorded checksums once downloaded.
+
+
+================================================================================
+B. SET THE MANAGEMENT PORT TO 192.168.1.1                (Task B — guidance delivered)
+================================================================================
+
+USER (verbatim):
+  "I re-connect to new Cisco C9410 Edge Core switch via Console-Serial cable.
+   Help me set the managemet port as 192.168.1.1 for this Cisco switch"
+
+THINKING / RATIONALE:
+  - On the Catalyst 9400/9410R the dedicated OOB port is GigabitEthernet0/0
+    (labelled MGMT on the supervisor), and on 17.9.x it sits in VRF Mgmt-vrf by
+    default. Order matters: `vrf forwarding` BEFORE `ip address`, otherwise the
+    interface reverts to the global table and wipes the address just typed.
+  - The MGMT port is OOB only: no switching, VLANs, or trunks; it does not carry
+    data-plane traffic.
+  - Address caution stated to the user: 192.168.1.1 is the most reused address
+    in existence, and in the user's own notes 192.168.1.0/24 is also the BFS
+    office lab VLAN 2 (DCU test boards on the Huawei S5731 at 192.168.0.111).
+    Confirm the network before enabling it (CLAUDE.md address-trap rule).
+  - Assumed /24 and no gateway (matching the request); told the user how to add
+    a gateway *inside the VRF* (`ip route vrf Mgmt-vrf ...`) because
+    `ip default-gateway` does not apply to Mgmt-vrf.
+
+COMMANDS / GUIDANCE DELIVERED (for the user to type at the console):
+  Console: 9600 baud, 8N1, no flow control. On this Mac (CH340 adapter):
+      ls /dev/cu.*
+      screen /dev/cu.usbserial-2130 9600
+  Answer "no" to the initial configuration dialog on first boot.
+  Detach: Ctrl-A d; quit: Ctrl-A k.
+
+  Configuration:
+      enable
+      configure terminal
+      interface GigabitEthernet0/0
+       description OOB management
+       vrf forwarding Mgmt-vrf
+       ip address 192.168.1.1 255.255.255.0
+       no shutdown
+      exit
+      end
+      write memory
+
+  If the VRF is missing on that build:
+      vrf definition Mgmt-vrf
+       address-family ipv4
+      exit
+
+  Verification:
+      show ip interface brief vrf Mgmt-vrf
+      show running-config interface GigabitEthernet0/0
+      ping vrf Mgmt-vrf 192.168.1.10        (from a laptop set to 192.168.1.10/24)
+
+  Optional SSH (an IP alone gives no login):
+      hostname C9410-EDGE
+      username admin privilege 15 secret <strong-password>
+      ip domain-name wkcda.local
+      crypto key generate rsa modulus 2048
+      line vty 0 4
+       login local
+       transport input ssh
+      exit
+      write memory
+
+  Off-subnet management (VRF-aware default route):
+      ip route vrf Mgmt-vrf 0.0.0.0 0.0.0.0 192.168.1.<gw>
+
+  Told the user to stop and report if the console lands at a `switch:` ROMMON
+  prompt instead of `C9410#` (blank/failed-boot unit — different procedure).
+
+STATUS / OUTCOME:
+  - Guidance delivered; not executed by the agent (physical console is the
+    user's side). No switch configuration exists yet from this session.
+  - Open question left with the user: intended mask/gateway for the management
+    network. Config above is complete if 192.168.1.0/24 with no gateway is right.
+
+
+================================================================================
+C. DOWNGRADE TO 17.9.3 AND IMAGE SIZE                     (Task C — guidance delivered)
+================================================================================
+
+USER (verbatim):
+  "help me downgrade this firmware 17.9.3. How large is this .bin file?"
+
+THINKING / RATIONALE:
+  - The user asked for a size, so a number was needed, not a guess. Cisco does
+    not publish sizes on the public release-notes page. Searched for a concrete
+    byte figure, found one from a public mirror for 17.9.5, and flagged it as
+    unverified third-party — the authoritative size is on the download page.
+  - 17.9.5 -> 17.9.3 is a supported in-train downgrade. ROMMON and CPLD levels
+    are identical for both releases, so no hw-programmable step is involved.
+  - ISSU does not support downgrade; use plain `activate commit` (both
+    supervisors are downgraded together).
+  - Space matters: the .bin plus its extracted .pkg set needs ~2.5–3 GB free,
+    so `install remove inactive` + `dir` prechecks were included.
+  - `install rollback to committed` is the fast path only if 17.9.3 was the
+    previously committed package and inactive packages were not yet removed.
+  - Config snapshot before the swap; reload is automatic and takes ~15–25 min
+    on a 9410R.
+
+SEARCHES RUN:
+  1. WebSearch: "cat9k_iosxe.17.09.03.SPA.bin file size MB"
+     -> no public byte figure for 17.9.3; calibration point 17.09.01 at
+        601,216,545 bytes; conflicting ~1.2 GB claim for 17.09.04a.
+  2. WebSearch: "Catalyst 9400 downgrade IOS XE 17.9.5 to 17.9.3 install add
+     file activate commit"
+     -> Cisco "Downgrading in Install Mode" procedure: bootvar must be
+        flash:packages.conf, install remove inactive, copy, verify, install
+        add/activate/commit; ISSU not supported for downgrade; no ROMMON change.
+  3. WebSearch: "cat9k_iosxe.17.09.05.SPA.bin bytes OR MB OR GB size"
+     -> public mirror listing: cat9k_iosxe.17.09.05.SPA.bin = 1,258,131,142
+        bytes (~1.26 GB decimal / ~1.17 GiB). Flagged as third-party.
+  4. WebSearch: 'cat9k_iosxe 17.09 SPA.bin "1.1 GB" OR "1.2 GB" OR "600 MB"'
+     -> confirms 9300/9500 17.09.04a ~1.2 GB; lite/9200 variant ~470 MB;
+        install-mode extracted .pkg footprint adds ~1.2 GB.
+
+SIZE ANSWER DELIVERED:
+  - ~1.26 GB (≈1.17 GiB) per image; 17.9.3 expected in the same 1.2–1.3 GB
+    class. The exact size and hash are on the Cisco download page; after copy,
+    `dir flash:` shows the bytes. Budget ~2.5–3 GB free in bootflash.
+
+DOWNGRADE PROCEDURE DELIVERED:
+  0. Prechecks:
+       show version | include IOS XE
+       show install summary
+       show bootvar                  (must be BOOT = flash:packages.conf)
+       dir flash: | include bytes
+  1. Cleanup + backup:
+       install remove inactive
+       copy running-config startup-config
+       copy startup-config flash:backup-config-<stamp>.txt
+  2. Stage the image (check flash first — factory units often already have it):
+       dir flash: | include cat9k
+       copy usbflash0:cat9k_iosxe.17.09.03.SPA.bin flash:
+       verify /md5 flash:cat9k_iosxe.17.09.03.SPA.bin     (or /sha512)
+     Compare with the hash on the Cisco download page.
+  3. Activate:
+       install add file flash:cat9k_iosxe.17.09.03.SPA.bin activate commit
+       (answer y at the reload prompt; Add -> Activate -> Commit -> auto reload,
+        ~15–25 min; do not power-cycle, do not OIR the supervisor)
+     Fast path if applicable: install rollback to committed
+     NOT: do not add `issu` — ISSU is upgrade-only.
+  4. Verify:
+       show version
+       show install summary      (expect IMG C 17.09.03)
+       show redundancy           (dual supervisor)
+       install remove inactive   (reclaim 17.9.5 space)
+
+TRAPS STATED:
+  - Line cards introduced in 17.9.4/17.9.5 will not run on 17.9.3; confirm no
+    new-SKU module is in the chassis. Standard 9400 line cards are fine.
+  - If the install space check fails ("requires X KB, only Y available"), stop
+    and report the numbers — the fix is more cleanup, not a different image.
+  - If bootvar points at a .bin directly, the box is in bundle mode; procedure
+    differs — ask before continuing.
+
+STATUS / OUTCOME:
+  - Guidance delivered; no command executed against hardware. Downgrade pending
+    user download and console work.
+
+
+================================================================================
+D. /EXPORT, THEN THIS /EXPORTLOG                         (Task D — this file)
+================================================================================
+
+USER (local command, verbatim):
+  "/export"
+  Output: Conversation exported to
+  /Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible/2026-12-08-013710-help-me-web-search-and-download-the-firmware-179.txt
+
+USER (local command, verbatim):
+  "/exportlog"
+  "Export the current AI agent conversation into a dated log file in
+   `/Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible/solarwind_nms/catc_VA_deployment/rockylinux_remote/`,
+   named `YYYY-MM-DD-HHMMSS-1-<slug>.txt`, matching the existing `2026-10-30-*` session
+   exports in that folder.
+
+   The log must include the FULL conversation context:
+
+   - every user message, verbatim;
+   - each agent turn: the thinking / rationale, the CLI commands run, and their key outputs;
+   - files created or edited, with paths;
+   - the outcome and verification for each task.
+
+   Do not include credentials (SSH/sudo passwords, RADIUS/TACACS secrets, SNMP community
+   strings) — refer to them by name and location only. When finished, print the saved file
+   path and a short summary."
+
+AGENT ACTION:
+  - Listed the target folder and read the most recent existing export
+    (2026-11-27-222238-1-np104-tplink-ssh-fix_dl360-hibernate_exportlog.txt)
+    to match the house format.
+  - Captured timestamp: date +%Y-%m-%d-%H%M%S -> 2026-12-08-013719.
+  - Wrote this log in that format.
+  - Applied chmod a+rw to the new file (user's standing deliverable preference).
+  - Did NOT git add or commit (commits only on explicit request).
+
+
+================================================================================
+E. FILES CREATED / EDITED THIS SESSION
+================================================================================
+  Created (by the user-run local command /export, not the agent):
+    /Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible/2026-12-08-013710-help-me-web-search-and-download-the-firmware-179.txt
+
+  Created (this file):
+    /Users/grissom/Documents/mylps/elv_wkcda_opennms_ansible/solarwind_nms/catc_VA_deployment/rockylinux_remote/2026-12-08-013719-1-cisco-c9410-iosxe-179-download-mgmt-downgrade.txt
+
+  Edited:
+    (none — no repo source, document, workbook, or script was modified.)
+  Downloaded:
+    (none — no firmware file was fetched.)
+  Applied to hardware:
+    (none — no switch command was executed by the agent.)
+
+
+================================================================================
+F. EVIDENCE / VERIFICATION SUMMARY
+================================================================================
+  - Download-site gate verified empirically:
+        software.cisco.com/download/home -> HTTP 403 to curl
+        cisco.com support page           -> HTTP 200
+  - Filenames, ROMMON/CPLD levels and caveat numbers checked against Cisco's
+    Catalyst 9400 IOS XE 17.9.x release notes / caveats pages (via search).
+  - Image size: 1,258,131,142 bytes for 17.9.5 from a public mirror — recorded
+    as third-party/unverified; user told to trust the Cisco download page size
+    and hash, and to re-check with `dir flash:` after copying.
+  - Downgrade path checked against Cisco "Upgrading the Switch Software ->
+    Downgrading in Install Mode": install mode, packages.conf bootvar, no
+    ROMMON downgrade, no ISSU for downgrade.
+  - C9410R-specific caveats confirmed: CSCwd07000 (line cards "other" / standby
+    boot) fixed in 17.9.3; CSCwh39763 / CSCwe95691 / CSCwi10405 fixed in 17.9.5.
+  - No verification possible on the device itself this session — the agent had
+    no console access; all post-change checks are written into the guidance.
+
+
+================================================================================
+G. CONSTRAINTS HONOURED / OPEN ITEMS FOR NEXT SESSION
+================================================================================
+  Honoured:
+    - No credentials appear in this log. The conversation contained no SSH,
+      sudo, RADIUS/TACACS, SNMP, or enable secrets; the SSH config example uses
+      a placeholder only.
+    - No secret-bearing PDFs or source material were touched.
+    - No third-party firmware downloaded; no repo commit made; no client-facing
+      document produced (audience rule not in play here).
+    - Timestamps and log format match the existing HKT session exports.
+
+  Open items:
+    1. Download 17.9.5 and 17.9.3 with an entitled CCO account (Supervisor
+       product entry, not "Software on Chassis"); record SHA512 from each
+       download page.
+    2. Confirm the management subnet mask and gateway for 192.168.1.1; check
+       for duplicate-IP conflict, and confirm this switch is not landing on the
+       BFS lab's 192.168.1.0/24 VLAN 2 by accident.
+    3. On the switch: confirm current version, install mode (bootvar =
+       packages.conf), free bootflash, and whether 17.9.3 is already in flash.
+    4. Execute the downgrade, then `install remove inactive`, and record
+       `show version` / `show install summary` evidence in the next session log.
+    5. Decide and document the standard IOS XE baseline for the DCS/edge estate
+       so it matches the NMS baseline documents rather than being ad-hoc.
+
+================================================================================
+END OF EXPORT
+================================================================================
